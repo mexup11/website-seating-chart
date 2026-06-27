@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>El Patron — Server Seating Chart</title>
+<style>
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    color: #000;
+    background: #fff;
+  }
+
+  body {
+    padding: 0.4in;
+    max-width: 8.5in;
+    margin: 0 auto;
+  }
+
+  /* ---------- Header ---------- */
+  .header {
+    border-bottom: 1.5px solid #000;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: 20px;
+    margin: 0 0 4px;
+    font-weight: 700;
+  }
+
+  /* ---------- Phase blocks ---------- */
+  .phase {
+    margin-bottom: 4px;
+  }
+
+  /* ---------- Waiting list ---------- */
+  .waitlist {
+    margin-top: 8px;
+  }
+  .waitlist-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 0.75px solid #000;
+    padding-bottom: 2px;
+    margin-bottom: 4px;
+  }
+  .waitlist-title {
+    font-size: 13px;
+    font-weight: 700;
+    margin: 0;
+  }
+  .waitlist-meta {
+    font-size: 10px;
+    font-style: italic;
+    color: #333;
+  }
+  .waitlist-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .waitlist-grid {
+    display: grid;
+    grid-template-columns: 24px 1fr 50px;
+    border: 1px solid #000;
+  }
+  .wl-cell {
+    border-right: 1px solid #000;
+    border-bottom: 1px solid #000;
+    padding: 0 6px;
+    min-height: 22px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+  }
+  .wl-cell:nth-child(3n) { border-right: none; }
+  .wl-cell:nth-last-child(-n+3) { border-bottom: none; }
+  .wl-head {
+    background: #eee;
+    font-weight: 600;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    min-height: 16px;
+  }
+  .wl-num {
+    justify-content: center;
+    font-weight: 600;
+    background: #f8f8f8;
+    color: #555;
+  }
+  .phase-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 0.75px solid #000;
+    padding-bottom: 3px;
+    margin-bottom: 8px;
+  }
+  .phase-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 0;
+  }
+  .phase-meta {
+    font-size: 10px;
+    font-style: italic;
+    color: #333;
+  }
+
+  /* ---------- Server columns ---------- */
+  .columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+  }
+  .col {
+    border: 1px solid #000;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+  }
+  .col-header {
+    background: #eee;
+    margin: -6px -6px 6px;
+    padding: 5px 6px;
+    border-bottom: 0.75px solid #000;
+  }
+  .col-header .row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .col-header .lbl {
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .col-header .name-line {
+    flex: 1;
+    border-bottom: 1px solid #000;
+    min-height: 14px;
+  }
+  .col-header .server-select {
+    flex: 1;
+    border: none;
+    border-bottom: 1px solid #000;
+    background: transparent;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #C0392B;
+    padding: 0 0 1px;
+    min-height: 18px;
+    cursor: pointer;
+  }
+  .col-header .server-select:focus { outline: none; }
+
+  .tables-label {
+    font-size: 9px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+  }
+
+  /* The grid of square boxes for table numbers — sized per phase */
+  .squares {
+    display: grid;
+    gap: 3px;
+  }
+  .sq {
+    border: 1px solid #000;
+    aspect-ratio: 1 / 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 600;
+    color: rgba(255, 0, 0, 0.1);
+    position: relative;
+  }
+  .sq::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 8px;
+    height: 8px;
+    border-top: 1px solid #000;
+    border-left: 1px solid #000;
+    border-right: none;
+    border-bottom: none;
+    box-sizing: border-box;
+  }
+
+  /* Morning: 20 squares = 5 cols × 4 rows, numbered left-to-right then top-to-bottom */
+  .squares.morning {
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(4, auto);
+  }
+
+  /* Break: 15 squares = 5 cols × 3 rows, numbered left-to-right then top-to-bottom */
+  .squares.break {
+    grid-template-columns: repeat(5, 1fr);
+    grid-template-rows: repeat(3, auto);
+  }
+
+  /* Afternoon: 30 squares = 6 cols × 5 rows, numbered left-to-right then top-to-bottom */
+  .squares.afternoon {
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: repeat(5, auto);
+  }
+
+  /* Notes column (break coverage) */
+  .notes-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    margin-top: 2px;
+  }
+  .notes-line {
+    flex: 1;
+    border-bottom: 1px solid #000;
+    min-height: 14px;
+  }
+
+  /* ---------- Footer ---------- */
+  footer {
+    margin-top: 4px;
+    text-align: center;
+    font-size: 9px;
+    font-style: italic;
+    color: #666;
+  }
+
+  /* ---------- Print rules ---------- */
+  @page {
+    size: letter;
+    margin: 0.1in 0.2in 0.05in 0.75in;
+  }
+  @media print {
+    body {
+      padding: 0;
+      max-width: none;
+    }
+    .phase { page-break-inside: avoid; }
+    .no-print { display: none; }
+  }
+
+  /* ---------- Screen-only print button ---------- */
+  .print-btn {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    background: #000;
+    color: #fff;
+    border: none;
+    padding: 10px 18px;
+    font-size: 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .print-btn:hover { background: #333; }
+</style>
+</head>
+<body>
+
+<button class="print-btn no-print" onclick="window.print()">Print</button>
+
+<div class="header">
+  <h1>El Patron — Server Seating Chart</h1>
+</div>
+
+<!-- ============ Phase 1: Morning ============ -->
+<section class="phase">
+  <div class="phase-header">
+    <h2 class="phase-title">Morning shift</h2>
+    <span class="phase-meta">Open – 1:30 PM &nbsp;·&nbsp; 3 servers &nbsp;·&nbsp; up to 20 tables each</span>
+  </div>
+  <div class="columns">
+    <div class="col">
+      <div class="col-header">
+        <div class="row"><span class="lbl">Server</span><select class="server-select">
+          <option value=""></option>
+          <option>Emma</option>
+          <option>Emita</option>
+          <option>Alicia</option>
+          <option>Heber</option>
+          <option>Caro</option>
+        </select></div>
+      </div>
+      <div class="tables-label">Tables</div>
+      <div class="squares morning">
+        <div class="sq">1</div><div class="sq">2</div><div class="sq">3</div><div class="sq">4</div>
+        <div class="sq">5</div><div class="sq">6</div><div class="sq">7</div><div class="sq">8</div>
+        <div class="sq">9</div><div class="sq">10</div><div class="sq">11</div><div class="sq">12</div>
+        <div class="sq">13</div><div class="sq">14</div><div class="sq">15</div><div class="sq">16</div>
+        <div class="sq">17</div><div class="sq">18</div><div class="sq">19</div><div class="sq">20</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-header">
+        <div class="row"><span class="lbl">Server</span><select class="server-select">
+          <option value=""></option>
+          <option>Emma</option>
+          <option>Emita</option>
+          <option>Alicia</option>
+          <option>Heber</option>
+          <option>Caro</option>
+        </select></div>
+      </div>
+      <div class="tables-label">Tables</div>
+      <div class="squares morning">
+        <div class="sq">1</div><div class="sq">2</div><div class="sq">3</div><div class="sq">4</div>
+        <div class="sq">5</div><div class="sq">6</div><div class="sq">7</div><div class="sq">8</div>
+        <div class="sq">9</div><div class="sq">10</div><div class="sq">11</div><div class="sq">12</div>
+        <div class="sq">13</div><div class="sq">14</div><div class="sq">15</div><div class="sq">16</div>
+        <div class="sq">17</div><div class="sq">18</div><div class="sq">19</div><div class="sq">20</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-header">
+        <div class="row"><span class="lbl">Server</span><select class="server-select">
+          <option value=""></option>
+          <option>Emma</option>
+          <option>Emita</option>
+          <option>Alicia</option>
+          <option>Heber</option>
+          <option>Caro</option>
+        </select></div>
+      </div>
+      <div class="tables-label">Tables</div>
+      <div class="squares morning">
+        <div class="sq">1</div><div class="sq">2</div><div class="sq">3</div><div class="sq">4</div>
+        <div class="sq">5</div><div class="sq">6</div><div class="sq">7</div><div class="sq">8</div>
+        <div class="sq">9</div><div class="sq">10</div><div class="sq">11</div><div class="sq">12</div>
+        <div class="sq">13</div><div class="sq">14</div><div class="sq">15</div><div class="sq">16</div>
+        <div class="sq">17</div><div class="sq">18</div><div class="sq">19</div><div class="sq">20</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Phase 2: Break coverage ============ -->
+<section class="phase">
+  <div class="phase-header">
+    <h2 class="phase-title">Break coverage</h2>
+    <span class="phase-meta">1:30 PM – return &nbsp;·&nbsp; 2 servers &nbsp;·&nbsp; up to 15 tables each</span>
+  </div>
+  <div class="columns">
+    <div class="col">
+      <div class="col-header">
+        <div class="row"><span class="lbl">Notes</span></div>
+      </div>
+      <div class="notes-area">
+        <div class="notes-line"></div>
+        <div class="notes-line"></div>
+        <div class="notes-line"></div>
+        <div class="notes-line"></div>
+        <div class="notes-line"></div>
+        <div class="notes-line"></div>
+        <div class="notes-line"></div>
+        <div class="notes-line"></div>
+        <div class="notes-line"></div>
+        <div class="notes-line"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-header">
+        <div class="row"><span class="lbl">Server</span><select class="server-select">
+          <option value=""></option>
+          <option>Emma</option>
+          <option>Emita</option>
+          <option>Alicia</option>
+          <option>Heber</option>
+          <option>Caro</option>
+        </select></div>
+      </div>
+      <div class="tables-label">Tables</div>
+      <div class="squares break">
+        <div class="sq">1</div><div class="sq">2</div><div class="sq">3</div>
+        <div class="sq">4</div><div class="sq">5</div><div class="sq">6</div>
+        <div class="sq">7</div><div class="sq">8</div><div class="sq">9</div>
+        <div class="sq">10</div><div class="sq">11</div><div class="sq">12</div>
+        <div class="sq">13</div><div class="sq">14</div><div class="sq">15</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-header">
+        <div class="row"><span class="lbl">Server</span><select class="server-select">
+          <option value=""></option>
+          <option>Emma</option>
+          <option>Emita</option>
+          <option>Alicia</option>
+          <option>Heber</option>
+          <option>Caro</option>
+        </select></div>
+      </div>
+      <div class="tables-label">Tables</div>
+      <div class="squares break">
+        <div class="sq">1</div><div class="sq">2</div><div class="sq">3</div>
+        <div class="sq">4</div><div class="sq">5</div><div class="sq">6</div>
+        <div class="sq">7</div><div class="sq">8</div><div class="sq">9</div>
+        <div class="sq">10</div><div class="sq">11</div><div class="sq">12</div>
+        <div class="sq">13</div><div class="sq">14</div><div class="sq">15</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Phase 3: Afternoon ============ -->
+<section class="phase">
+  <div class="phase-header">
+    <h2 class="phase-title">Afternoon shift</h2>
+    <span class="phase-meta">Return – close &nbsp;·&nbsp; 3 servers &nbsp;·&nbsp; up to 30 tables each</span>
+  </div>
+  <div class="columns">
+    <div class="col">
+      <div class="col-header">
+        <div class="row"><span class="lbl">Server</span><select class="server-select">
+          <option value=""></option>
+          <option>Emma</option>
+          <option>Emita</option>
+          <option>Alicia</option>
+          <option>Heber</option>
+          <option>Caro</option>
+        </select></div>
+      </div>
+      <div class="tables-label">Tables</div>
+      <div class="squares afternoon">
+        <div class="sq">1</div><div class="sq">2</div><div class="sq">3</div><div class="sq">4</div><div class="sq">5</div>
+        <div class="sq">6</div><div class="sq">7</div><div class="sq">8</div><div class="sq">9</div><div class="sq">10</div>
+        <div class="sq">11</div><div class="sq">12</div><div class="sq">13</div><div class="sq">14</div><div class="sq">15</div>
+        <div class="sq">16</div><div class="sq">17</div><div class="sq">18</div><div class="sq">19</div><div class="sq">20</div>
+        <div class="sq">21</div><div class="sq">22</div><div class="sq">23</div><div class="sq">24</div><div class="sq">25</div>
+        <div class="sq">26</div><div class="sq">27</div><div class="sq">28</div><div class="sq">29</div><div class="sq">30</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-header">
+        <div class="row"><span class="lbl">Server</span><select class="server-select">
+          <option value=""></option>
+          <option>Emma</option>
+          <option>Emita</option>
+          <option>Alicia</option>
+          <option>Heber</option>
+          <option>Caro</option>
+        </select></div>
+      </div>
+      <div class="tables-label">Tables</div>
+      <div class="squares afternoon">
+        <div class="sq">1</div><div class="sq">2</div><div class="sq">3</div><div class="sq">4</div><div class="sq">5</div>
+        <div class="sq">6</div><div class="sq">7</div><div class="sq">8</div><div class="sq">9</div><div class="sq">10</div>
+        <div class="sq">11</div><div class="sq">12</div><div class="sq">13</div><div class="sq">14</div><div class="sq">15</div>
+        <div class="sq">16</div><div class="sq">17</div><div class="sq">18</div><div class="sq">19</div><div class="sq">20</div>
+        <div class="sq">21</div><div class="sq">22</div><div class="sq">23</div><div class="sq">24</div><div class="sq">25</div>
+        <div class="sq">26</div><div class="sq">27</div><div class="sq">28</div><div class="sq">29</div><div class="sq">30</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="col-header">
+        <div class="row"><span class="lbl">Server</span><select class="server-select">
+          <option value=""></option>
+          <option>Emma</option>
+          <option>Emita</option>
+          <option>Alicia</option>
+          <option>Heber</option>
+          <option>Caro</option>
+        </select></div>
+      </div>
+      <div class="tables-label">Tables</div>
+      <div class="squares afternoon">
+        <div class="sq">1</div><div class="sq">2</div><div class="sq">3</div><div class="sq">4</div><div class="sq">5</div>
+        <div class="sq">6</div><div class="sq">7</div><div class="sq">8</div><div class="sq">9</div><div class="sq">10</div>
+        <div class="sq">11</div><div class="sq">12</div><div class="sq">13</div><div class="sq">14</div><div class="sq">15</div>
+        <div class="sq">16</div><div class="sq">17</div><div class="sq">18</div><div class="sq">19</div><div class="sq">20</div>
+        <div class="sq">21</div><div class="sq">22</div><div class="sq">23</div><div class="sq">24</div><div class="sq">25</div>
+        <div class="sq">26</div><div class="sq">27</div><div class="sq">28</div><div class="sq">29</div><div class="sq">30</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Waiting list ============ -->
+<section class="waitlist">
+  <div class="waitlist-header">
+    <h2 class="waitlist-title">Waiting list</h2>
+    <span class="waitlist-meta">Overflow parties &nbsp;·&nbsp; seat from top</span>
+  </div>
+  <div class="waitlist-split">
+    <div class="waitlist-grid">
+      <div class="wl-cell wl-head">#</div>
+      <div class="wl-cell wl-head">Party name</div>
+      <div class="wl-cell wl-head">How many people</div>
+
+      <div class="wl-cell wl-num">1</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">2</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">3</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">4</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">5</div><div class="wl-cell"></div><div class="wl-cell"></div>
+    </div>
+    <div class="waitlist-grid">
+      <div class="wl-cell wl-head">#</div>
+      <div class="wl-cell wl-head">Party name</div>
+      <div class="wl-cell wl-head">How many people</div>
+
+      <div class="wl-cell wl-num">6</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">7</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">8</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">9</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">10</div><div class="wl-cell"></div><div class="wl-cell"></div>
+    </div>
+    <div class="waitlist-grid">
+      <div class="wl-cell wl-head">#</div>
+      <div class="wl-cell wl-head">Party name</div>
+      <div class="wl-cell wl-head">How many people</div>
+
+      <div class="wl-cell wl-num">11</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">12</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">13</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">14</div><div class="wl-cell"></div><div class="wl-cell"></div>
+      <div class="wl-cell wl-num">15</div><div class="wl-cell"></div><div class="wl-cell"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Mirror morning <-> afternoon server selections, column by column.
+  // Phase order in the document: [0] Morning, [1] Break coverage, [2] Afternoon.
+  (function () {
+    var phases = document.querySelectorAll('.phase');
+    if (phases.length < 3) return;
+    var morning = phases[0].querySelectorAll('.server-select');
+    var afternoon = phases[2].querySelectorAll('.server-select');
+    var pairs = Math.min(morning.length, afternoon.length);
+    for (var i = 0; i < pairs; i++) {
+      (function (a, b) {
+        a.addEventListener('change', function () { b.value = a.value; });
+        b.addEventListener('change', function () { a.value = b.value; });
+      })(morning[i], afternoon[i]);
+    }
+  })();
+</script>
+
+</body>
+</html>
